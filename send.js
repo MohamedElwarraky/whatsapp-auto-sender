@@ -141,7 +141,43 @@ client.once('ready', async () => {
     }
 });
 
-client.initialize().catch(error => {
-    console.error('Initialization failed:', error);
-    process.exit(1);
+client.initialize().catch(async error => {
+    console.error('Initialization failed:', error.message);
+
+    try {
+        const page = client.pupPage;
+
+        if (page) {
+            console.log('Current URL:', page.url());
+
+            console.log(
+                'Page title:',
+                await page.title()
+            );
+
+            const buttons = await page.evaluate(() => {
+                return Array.from(
+                    document.querySelectorAll('button')
+                ).map(button => button.innerText);
+            });
+
+            console.log('Page buttons:', buttons);
+
+            console.log(
+                'WhatsApp Web loaded:',
+                page.url().includes('web.whatsapp.com')
+            );
+        } else {
+            console.log('Puppeteer page not initialized');
+        }
+
+    } catch (debugError) {
+        console.error('Debug failed:', debugError.message);
+    }
+
+    process.exitCode = 1;
+
+    try {
+        await client.destroy();
+    } catch (_) {}
 });
