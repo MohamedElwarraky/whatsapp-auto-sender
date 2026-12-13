@@ -20,8 +20,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Send WhatsApp message
+      - name: Run WhatsApp automation
         env:
           GROUP_NAME: ${{ vars.WHATSAPP_GROUP }}
           MESSAGE: ${{ vars.WHATSAPP_MESSAGE }}
-        run: node send.js
+          SEND_ENABLED: 'false'
+        run: npm start
