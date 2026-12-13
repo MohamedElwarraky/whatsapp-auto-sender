@@ -22,7 +22,7 @@ jobs:
 
       - name: Run WhatsApp automation
         env:
-          GROUP_NAME: ${{ vars.WHATSAPP_GROUP }}
+          GROUP_NAME: ${{ vars.WHATSAPP_GROUP_ID }}
           MESSAGE: ${{ vars.WHATSAPP_MESSAGE }}
           SEND_ENABLED: 'false'
         run: npm start
