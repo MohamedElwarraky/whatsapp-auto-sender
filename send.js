@@ -1,8 +1,29 @@
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 
+const GROUP_ID = process.env.GROUP_ID;
+const MESSAGE = process.env.MESSAGE;
+
+if (!GROUP_ID || !GROUP_ID.endsWith('@g.us')) {
+    console.error('Invalid GROUP_ID');
+    process.exit(1);
+}
+
+if (!MESSAGE) {
+    console.error('MESSAGE is missing');
+    process.exit(1);
+}
+
 const client = new Client({
-    authStrategy: new LocalAuth(),
+    authStrategy: new LocalAuth({
+        clientId: 'my-whatsapp'
+    }),
+
+    webVersionCache: {
+        type: 'remote',
+        remotePath:
+            'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.3000.1056350660-alpha.html'
+    },
 
     puppeteer: {
         headless: true,
@@ -19,32 +40,49 @@ client.on('qr', qr => {
     qrcode.generate(qr, { small: true });
 });
 
-client.on('ready', async () => {
+client.on('authenticated', () => {
+    console.log('WhatsApp authenticated!');
+});
+
+client.on('auth_failure', error => {
+    console.error('Authentication failed:', error);
+    process.exitCode = 1;
+});
+
+client.once('ready', async () => {
     console.log('WhatsApp connected!');
 
     try {
-        const chats = await client.getChats();
+        console.log('Checking target group...');
 
-        console.log('Total chats:', chats.length);
+        const chat = await client.getChatById(GROUP_ID);
 
-        const groups = chats.filter(chat => chat.isGroup);
-
-        console.log('Total groups:', groups.length);
-
-        for (const group of groups) {
-            console.log('GROUP NAME:', group.name);
-            console.log('GROUP ID:', group.id._serialized);
-            console.log('-------------------');
+        if (!chat || !chat.isGroup) {
+            throw new Error('Target is not a WhatsApp group');
         }
 
-        console.log('FINISHED LISTING GROUPS');
+        console.log('Target group:', chat.name);
+
+        console.log('Sending message...');
+
+        const result = await client.sendMessage(
+            GROUP_ID,
+            MESSAGE
+        );
+
+        console.log('Message submitted successfully!');
+        console.log('Message ID:', result.id._serialized);
 
     } catch (error) {
-        console.error('ERROR:', error);
+        console.error('Sending failed:', error);
+        process.exitCode = 1;
 
     } finally {
         await client.destroy();
     }
 });
 
-client.initialize().catch(console.error);
+client.initialize().catch(error => {
+    console.error('Initialization failed:', error);
+    process.exitCode = 1;
+});
