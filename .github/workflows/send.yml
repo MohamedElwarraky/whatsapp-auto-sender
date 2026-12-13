@@ -9,7 +9,7 @@ on:
         default: false
 
   schedule:
-  - cron: '28 6,14,22 * * *' # Runs at 08:15 AM, 04:15 PM, and 12:15 AM Cairo Time (UTC equivalents)
+    - cron: '46 6,14,22 * * *' # Runs at 08:28 AM, 04:28 PM, and 12:28 AM Cairo Time (UTC equivalents)
 
 permissions:
   contents: write
