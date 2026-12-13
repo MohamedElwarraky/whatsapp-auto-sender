@@ -1,5 +1,6 @@
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
+const fs = require('fs');
 
 const GROUP_ID = (process.env.GROUP_ID || '').trim();
 const MESSAGE = process.env.MESSAGE || '';
@@ -15,17 +16,14 @@ if (!MESSAGE.trim()) {
     process.exit(1);
 }
 
+console.log('Starting WhatsApp automation...');
+console.log('Send enabled:', SEND_ENABLED);
+
 const client = new Client({
     authStrategy: new LocalAuth({
         clientId: 'my-whatsapp',
         dataPath: './.wwebjs_auth'
     }),
-
-    webVersionCache: {
-        type: 'remote',
-        remotePath:
-            'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.3000.1056350660-alpha.html'
-    },
 
     puppeteer: {
         headless: true,
@@ -37,12 +35,8 @@ const client = new Client({
     }
 });
 
-let completed = false;
-
 client.on('qr', qr => {
     console.log('QR CODE REQUIRED');
-    console.log('Scan using WhatsApp Linked Devices');
-
     qrcode.generate(qr, { small: true });
 });
 
@@ -50,21 +44,18 @@ client.on('authenticated', () => {
     console.log('WhatsApp authenticated!');
 });
 
-client.on('auth_failure', error => {
-    console.error('Authentication failed:', error);
-    process.exit(1);
+client.on('loading_screen', (percent, message) => {
+    console.log(`Loading: ${percent}% - ${message}`);
 });
 
-client.on('disconnected', reason => {
-    console.error('Disconnected:', reason);
-
-    if (!completed) {
-        process.exitCode = 1;
-    }
+client.on('auth_failure', error => {
+    console.error('Authentication failed:', error);
+    process.exitCode = 1;
 });
 
 client.once('ready', async () => {
     console.log('WhatsApp connected!');
+
     let failed = false;
 
     try {
@@ -86,52 +77,45 @@ client.once('ready', async () => {
 
             console.log('Message ID:', result.id._serialized);
 
-            // Allow WhatsApp time to process the message
             await new Promise(resolve =>
                 setTimeout(resolve, 15000)
             );
 
             const chat = await client.getChatById(GROUP_ID);
-
             const messages = await chat.fetchMessages({
                 limit: 20
             });
 
             const sent = messages.find(
-                msg =>
-                    msg.id._serialized ===
-                    result.id._serialized
+                msg => msg.id._serialized === result.id._serialized
             );
 
             if (!sent || sent.ack < 1) {
-                throw new Error(
-                    'Message delivery not confirmed'
-                );
+                throw new Error('Message not confirmed by server');
             }
 
             console.log('Message ACK:', sent.ack);
-            console.log('Message accepted by WhatsApp');
-
         } else {
             console.log('SETUP MODE: No message sent');
         }
 
-        // Give the session time to finish writing
         await new Promise(resolve =>
             setTimeout(resolve, 10000)
         );
 
+        fs.writeFileSync('session-ready.flag', 'ready');
+
+        console.log('SESSION_READY');
+
     } catch (error) {
-        console.error('Error:', error);
+        console.error('Automation failed:', error.message);
         failed = true;
 
     } finally {
-        completed = true;
-
         try {
             await client.destroy();
         } catch (error) {
-            console.error('Cleanup error:', error);
+            console.error('Cleanup failed:', error.message);
             failed = true;
         }
 
@@ -149,30 +133,23 @@ client.initialize().catch(async error => {
 
         if (page) {
             console.log('Current URL:', page.url());
+            console.log('Page title:', await page.title());
+
+            const diagnostics = await page.evaluate(() => ({
+                readyState: document.readyState,
+                scriptsCount: document.scripts.length,
+                hasApp: Boolean(document.querySelector('#app')),
+                hasQRCode: Boolean(document.querySelector('canvas')),
+                buttonCount: document.querySelectorAll('button').length
+            }));
 
             console.log(
-                'Page title:',
-                await page.title()
+                'Page diagnostics:',
+                JSON.stringify(diagnostics)
             );
-
-            const buttons = await page.evaluate(() => {
-                return Array.from(
-                    document.querySelectorAll('button')
-                ).map(button => button.innerText);
-            });
-
-            console.log('Page buttons:', buttons);
-
-            console.log(
-                'WhatsApp Web loaded:',
-                page.url().includes('web.whatsapp.com')
-            );
-        } else {
-            console.log('Puppeteer page not initialized');
         }
-
     } catch (debugError) {
-        console.error('Debug failed:', debugError.message);
+        console.error('Diagnostics failed:', debugError.message);
     }
 
     process.exitCode = 1;
