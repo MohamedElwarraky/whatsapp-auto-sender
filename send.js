@@ -50,7 +50,20 @@ client.on('disconnected', (reason) => {
 
 client.once('ready', async () => {
     console.log('WhatsApp connected successfully');
+    const chats = await client.getChats();
 
+    console.log('===== MY WHATSAPP GROUPS =====');
+
+    for (const chat of chats) {
+        if (chat.isGroup) {
+            console.log(`Name: ${chat.name}`);
+            console.log(`Group ID: ${chat.id._serialized}`);
+            console.log('-------------------------');
+        }
+    }
+    
+    await client.destroy();
+    return;
     try {
         const chats = await client.getChats();
 
