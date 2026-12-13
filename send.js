@@ -21,6 +21,12 @@ const client = new Client({
         dataPath: './.wwebjs_auth'
     }),
 
+    webVersionCache: {
+        type: 'remote',
+        remotePath:
+            'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.3000.1056350660-alpha.html'
+    },
+
     puppeteer: {
         headless: true,
         args: [
