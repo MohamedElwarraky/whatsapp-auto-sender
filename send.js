@@ -82,3 +82,36 @@ client.once('ready', async () => {
         if (!group || !group.isGroup) {
             throw new Error('Group not found or invalid');
         }
+
+        console.log('Group found:', group.name);
+
+        if (!SEND_ENABLED) {
+            console.log('TEST MODE: Message not sent');
+            return;
+        }
+
+        console.log('Sending message...');
+
+        const result = await client.sendMessage(
+            GROUP_ID,
+            MESSAGE
+        );
+
+        console.log('Message submitted successfully!');
+        console.log('Message ID:', result.id._serialized);
+
+    } catch (error) {
+        console.error('Error:', error.message);
+        process.exitCode = 1;
+
+    } finally {
+        finished = true;
+        await client.destroy();
+    }
+});
+
+// Initialize
+client.initialize().catch((error) => {
+    console.error('Initialization failed:', error);
+    process.exitCode = 1;
+});
