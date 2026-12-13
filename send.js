@@ -14,53 +14,37 @@ const client = new Client({
     }
 });
 
-client.on('qr', (qr) => {
+client.on('qr', qr => {
     console.log('Scan QR Code:');
     qrcode.generate(qr, { small: true });
-});
-
-client.on('authenticated', () => {
-    console.log('WhatsApp authenticated!');
 });
 
 client.on('ready', async () => {
     console.log('WhatsApp connected!');
 
     try {
-        console.log('Fetching WhatsApp chats...');
-
         const chats = await client.getChats();
 
-        console.log(`Total chats found: ${chats.length}`);
+        console.log('Total chats:', chats.length);
 
         const groups = chats.filter(chat => chat.isGroup);
 
-        console.log(`Total groups found: ${groups.length}`);
-
-        console.log('========== GROUP IDs ==========');
+        console.log('Total groups:', groups.length);
 
         for (const group of groups) {
-            console.log(`Name: ${group.name}`);
-            console.log(`ID: ${group.id._serialized}`);
-            console.log('-----------------------------');
+            console.log('GROUP NAME:', group.name);
+            console.log('GROUP ID:', group.id._serialized);
+            console.log('-------------------');
         }
 
-        console.log('========== FINISHED ==========');
+        console.log('FINISHED LISTING GROUPS');
 
     } catch (error) {
-        console.error('Error fetching groups:', error);
-        process.exitCode = 1;
+        console.error('ERROR:', error);
+
     } finally {
         await client.destroy();
     }
 });
 
-client.on('auth_failure', (error) => {
-    console.error('Authentication failed:', error);
-    process.exitCode = 1;
-});
-
-client.initialize().catch(error => {
-    console.error('Initialization error:', error);
-    process.exitCode = 1;
-});
+client.initialize().catch(console.error);
