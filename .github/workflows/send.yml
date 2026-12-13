@@ -2,27 +2,120 @@ name: WhatsApp Auto Sender
 
 on:
   workflow_dispatch:
+    inputs:
+      send_message:
+        description: "Send WhatsApp message?"
+        type: boolean
+        default: false
 
-jobs:
+  schedule:
+    - cron: '17 9 * * *'
+      timezone: 'Africa/Cairo'
+*permissions:
+  contents: write
+
+co*currency:
+  group: whatsapp-sessio*
+  cancel-in-progress: false
+
+jobs*
   send-message:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubun*u-latest
+    timeout-minutes: 20
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+*   steps:
+      - name: Checkout r*pository
+        uses: actions/che*kout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Node.*s
+        uses: actions/setup-node*v4
         with:
-          node-version: '22'
+          node-ve*sion: '22'
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install *ependencies
+        run: npm insta*l
 
-      - name: Run WhatsApp automation
+      - name: Restore WhatsApp *ession
         env:
-          GROUP_ID: ${{ vars.WHATSAPP_GROUP_ID }}
-          MESSAGE: ${{ vars.WHATSAPP_MESSAGE }}
-          SEND_ENABLED: 'true'
-        run: npm start
+          GH_T*KEN: ${{ github.token }}
+         *SESSION_KEY: ${{ secrets.SESSION_K*Y }}
+        run: |
+          if [ -z "$SESSION_KEY" ]; then
+        *   echo "SESSION_KEY is missing"
+ *          exit 1
+          fi
+
+   *      if gh release view session-s*ore >/dev/null 2>&1; then
+
+       *    echo "Downloading saved sessio*..."
+
+            gh release downl*ad session-store \
+              -*pattern session.tar.gz.gpg
+
+      *     gpg --batch --yes \
+         *    --pinentry-mode loopback \
+   *          --passphrase "$SESSION_K*Y" \
+              --decrypt \
+   *          --output session.tar.gz *
+              session.tar.gz.gpg
+*            tar -xzf session.tar.g*
+
+            echo "Session restor*d successfully"
+
+          else
+  *         echo "No saved session fo*nd"
+            echo "First QR aut*entication required"
+          fi
+*      - name: Run WhatsApp automat*on
+        env:
+          GROUP_ID* ${{ vars.WHATSAPP_GROUP_ID }}
+   *      MESSAGE: ${{ vars.WHATSAPP_M*SSAGE }}
+          SEND_ENABLED: $*{ github.event_name == 'schedule' *| inputs.send_message == true }}
+ *      run: npm start
+
+      - name* Save encrypted WhatsApp session
+ *      env:
+          GH_TOKEN: ${{*github.token }}
+          SESSION_*EY: ${{ secrets.SESSION_KEY }}
+   *    run: |
+          if [ ! -d ".wwebjs_auth/session-my-whatsapp" ]; *hen
+            echo "Session dire*tory not found"
+            exit 1*          fi
+
+          echo "Arch*ving WhatsApp session..."
+
+       *  tar -czf session.tar.gz \
+      *     --exclude='SingletonLock' \
+ *          --exclude='SingletonSock*t' \
+            --exclude='Single*onCookie' \
+            --exclude=*Crashpad' \
+            --exclude=*Cache' \
+            --exclude='Co*e Cache' \
+            --exclude='*PUCache' \
+            .wwebjs_aut*
+
+          echo "Encrypting sessi*n..."
+
+          gpg --batch --yes*\
+            --pinentry-mode loop*ack \
+            --passphrase "$S*SSION_KEY" \
+            --symmetr*c \
+            --cipher-algo AES2*6 \
+            --output session.t*r.gz.gpg \
+            session.tar*gz
+
+          rm -f session.tar.gz*
+          if ! gh release view se*sion-store >/dev/null 2>&1; then
+
+*           gh release create sessi*n-store \
+              --title "E*crypted WhatsApp Session" \
+      *       --notes "Private encrypted *ession backup" \
+              --p*erelease
+
+          fi
+
+          *h release upload session-store \
+ *          session.tar.gz.gpg \
+   *        --clobber
+
+          echo *Session saved successfully"
