@@ -92,13 +92,35 @@ client.once('ready', async () => {
 
         console.log('Sending message...');
 
-        const result = await client.sendMessage(
-            GROUP_ID,
-            MESSAGE
-        );
-
-        console.log('Message submitted successfully!');
-        console.log('Message ID:', result.id._serialized);
+    const result = await client.sendMessage(
+        GROUP_ID,
+        MESSAGE
+    );
+    
+    console.log('Message submitted to WhatsApp');
+    console.log('Message ID:', result.id._serialized);
+    
+    // Wait for WhatsApp to process the message
+    console.log('Waiting for message delivery...');
+    
+    await new Promise(resolve => setTimeout(resolve, 15000));
+    
+    // Check message acknowledgment
+    const messages = await client.getChatById(GROUP_ID);
+    const recentMessages = await messages.fetchMessages({
+        limit: 20
+    });
+    
+    const sentMessage = recentMessages.find(
+        msg => msg.id._serialized === result.id._serialized
+    );
+    
+    if (sentMessage) {
+        console.log('Message found in chat history');
+        console.log('Message ACK:', sentMessage.ack);
+    } else {
+        console.log('Message not found in recent chat history');
+    }
 
     } catch (error) {
         console.error('Error:', error.message);
