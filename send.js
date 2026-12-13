@@ -1,12 +1,10 @@
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 
-// Environment variables
 const GROUP_ID = (process.env.GROUP_ID || '').trim();
 const MESSAGE = process.env.MESSAGE || '';
 const SEND_ENABLED = process.env.SEND_ENABLED === 'true';
 
-// Validate configuration
 if (!GROUP_ID.endsWith('@g.us')) {
     console.error('Invalid GROUP_ID');
     process.exit(1);
@@ -17,13 +15,11 @@ if (!MESSAGE.trim()) {
     process.exit(1);
 }
 
-console.log('Starting WhatsApp automation...');
-console.log('GROUP_ID configured:', true);
-console.log('SEND_ENABLED:', SEND_ENABLED);
-
-// WhatsApp client
 const client = new Client({
-    authStrategy: new LocalAuth(),
+    authStrategy: new LocalAuth({
+        clientId: 'my-whatsapp',
+        dataPath: './.wwebjs_auth'
+    }),
 
     puppeteer: {
         headless: true,
@@ -35,105 +31,111 @@ const client = new Client({
     }
 });
 
-let finished = false;
+let completed = false;
 
-// QR code
-client.on('qr', (qr) => {
-    console.log('QR CODE READY');
+client.on('qr', qr => {
+    console.log('QR CODE REQUIRED');
     console.log('Scan using WhatsApp Linked Devices');
 
     qrcode.generate(qr, { small: true });
 });
 
-// Authentication
 client.on('authenticated', () => {
     console.log('WhatsApp authenticated!');
 });
 
-// Loading
-client.on('loading_screen', (percent, message) => {
-    console.log(`Loading WhatsApp: ${percent}% - ${message}`);
-});
-
-// Authentication failure
-client.on('auth_failure', (error) => {
+client.on('auth_failure', error => {
     console.error('Authentication failed:', error);
     process.exit(1);
 });
 
-// Disconnection
-client.on('disconnected', (reason) => {
-    console.error('WhatsApp disconnected:', reason);
+client.on('disconnected', reason => {
+    console.error('Disconnected:', reason);
 
-    if (!finished) {
-        process.exit(1);
+    if (!completed) {
+        process.exitCode = 1;
     }
 });
 
-// Ready
 client.once('ready', async () => {
     console.log('WhatsApp connected!');
+    let failed = false;
 
     try {
-        console.log('Checking WhatsApp group...');
-
         const group = await client.getChatById(GROUP_ID);
 
         if (!group || !group.isGroup) {
-            throw new Error('Group not found or invalid');
+            throw new Error('Group not found');
         }
 
         console.log('Group found:', group.name);
 
-        if (!SEND_ENABLED) {
-            console.log('TEST MODE: Message not sent');
-            return;
+        if (SEND_ENABLED) {
+            console.log('Sending message...');
+
+            const result = await client.sendMessage(
+                GROUP_ID,
+                MESSAGE
+            );
+
+            console.log('Message ID:', result.id._serialized);
+
+            // Allow WhatsApp time to process the message
+            await new Promise(resolve =>
+                setTimeout(resolve, 15000)
+            );
+
+            const chat = await client.getChatById(GROUP_ID);
+
+            const messages = await chat.fetchMessages({
+                limit: 20
+            });
+
+            const sent = messages.find(
+                msg =>
+                    msg.id._serialized ===
+                    result.id._serialized
+            );
+
+            if (!sent || sent.ack < 1) {
+                throw new Error(
+                    'Message delivery not confirmed'
+                );
+            }
+
+            console.log('Message ACK:', sent.ack);
+            console.log('Message accepted by WhatsApp');
+
+        } else {
+            console.log('SETUP MODE: No message sent');
         }
 
-        console.log('Sending message...');
-
-    const result = await client.sendMessage(
-        GROUP_ID,
-        MESSAGE
-    );
-    
-    console.log('Message submitted to WhatsApp');
-    console.log('Message ID:', result.id._serialized);
-    
-    // Wait for WhatsApp to process the message
-    console.log('Waiting for message delivery...');
-    
-    await new Promise(resolve => setTimeout(resolve, 15000));
-    
-    // Check message acknowledgment
-    const messages = await client.getChatById(GROUP_ID);
-    const recentMessages = await messages.fetchMessages({
-        limit: 20
-    });
-    
-    const sentMessage = recentMessages.find(
-        msg => msg.id._serialized === result.id._serialized
-    );
-    
-    if (sentMessage) {
-        console.log('Message found in chat history');
-        console.log('Message ACK:', sentMessage.ack);
-    } else {
-        console.log('Message not found in recent chat history');
-    }
+        // Give the session time to finish writing
+        await new Promise(resolve =>
+            setTimeout(resolve, 10000)
+        );
 
     } catch (error) {
-        console.error('Error:', error.message);
-        process.exitCode = 1;
+        console.error('Error:', error);
+        failed = true;
 
     } finally {
-        finished = true;
-        await client.destroy();
+        completed = true;
+
+        try {
+            await client.destroy();
+        } catch (error) {
+            console.error('Cleanup error:', error);
+            failed = true;
+        }
+
+        if (failed) {
+            process.exitCode = 1;
+        }
     }
 });
 
-// Initialize
-client.initialize().catch((error) => {
+client.initialize().catch(error => {
     console.error('Initialization failed:', error);
-    process.exitCode = 1;
+    process.exit(1);
 });
