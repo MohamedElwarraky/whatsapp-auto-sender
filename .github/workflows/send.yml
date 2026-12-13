@@ -9,7 +9,8 @@ on:
         default: false
 
   schedule:
-    - cron: '17 9 * * *'
+  # Runs every 8 hours starting at 08:00 AM (08:00, 16:00, 00:00)
+    - cron: '0 8/8 * * *' 
       timezone: 'Africa/Cairo'
 
 permissions:
