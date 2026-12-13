@@ -26,6 +26,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      
+      - name: Check server time
+        run: date -u
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
