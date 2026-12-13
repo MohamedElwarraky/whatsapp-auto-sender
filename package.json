@@ -2,8 +2,11 @@
   "name": "whatsapp-auto-sender",
   "version": "1.0.0",
   "private": true,
+  "scripts": {
+    "start": "node send.js"
+  },
   "dependencies": {
-    "whatsapp-web.js": "^1.34.0",
-    "qrcode-terminal": "^0.12.0"
+    "whatsapp-web.js": "1.34.8",
+    "qrcode-terminal": "0.12.0"
   }
 }
