@@ -15,9 +15,7 @@ if (!MESSAGE) {
 }
 
 const client = new Client({
-    authStrategy: new LocalAuth({
-        clientId: 'my-whatsapp'
-    }),
+    authStrategy: new LocalAuth(),
 
     webVersionCache: {
         type: 'remote',
